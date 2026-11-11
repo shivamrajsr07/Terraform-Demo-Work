@@ -1,0 +1,21 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+*.tfplan.*
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Credentials and secrets
+credentials.json
+service-account-key.json
+*.pem
+*.key
+
+# Local Terraform CLI configuration
+.terraformrc
+terraform.rc
