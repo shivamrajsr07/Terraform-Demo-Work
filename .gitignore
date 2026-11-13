@@ -1,21 +1,16 @@
-# Terraform
-.terraform/
+# Terraform local files
+**/.terraform/*
 *.tfstate
 *.tfstate.*
-*.tfvars
 *.tfplan
-*.tfplan.*
-
-# Terraform crash logs
 crash.log
 crash.*.log
 
-# Credentials and secrets
-credentials.json
-service-account-key.json
+# Sensitive variable files
+*.tfvars
+*.tfvars.json
+
+# Credentials and private keys
 *.pem
 *.key
-
-# Local Terraform CLI configuration
-.terraformrc
-terraform.rc
+credentials.json
