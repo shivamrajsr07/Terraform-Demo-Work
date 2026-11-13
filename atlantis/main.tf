@@ -22,7 +22,7 @@ module "vpc" {
   region       = var.region
   network_name = var.network_name
   subnet_name  = var.subnet_name
-  subnet_cidr  = "10.0.1.0/24"
+  subnet_cidr  = var.subnet_cidr
 }
 
 # Compute module
