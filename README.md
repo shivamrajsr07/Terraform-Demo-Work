@@ -513,10 +513,58 @@ projects:
       enabled: true
       when_modified:
         - "*.tf"
-        - "**/*.tf"
+        - "*.tf.json"
+        - "modules/**/*.tf"
+        - "modules/**/*.tf.json"
+        - ".terraform.lock.hcl"
+        - "../atlantis.yaml"
 ```
 
-This enables automatic planning when matching Terraform files change in the configured project.
+These patterns are relative to `atlantis/`. Changes to its root configuration, shared modules, provider lock file, or root Atlantis project configuration trigger the `gcp-infrastructure` project in the `default` workspace. Documentation-only changes do not trigger a plan.
+
+## Pull Request Automation
+
+The repository has two independent Terraform roots: `./` manages the demo bucket and its state, while `atlantis/` manages the Atlantis VM and network with a different GCS state bucket. Shared VPC and compute code is kept once in `atlantis/modules/`; the Atlantis root calls it with local sources such as `./modules/vpc`. Module outputs are passed into the compute module as inputs, and root variables supply project, region, zone, and naming settings. Root outputs expose selected resource values.
+
+When a pull request is opened, updated with new commits, or reopened, `.github/workflows/terraform-checks.yml` runs if Terraform configuration, a Terraform lock file, the Atlantis project config, or the workflow itself changed. It checks formatting, initializes each root with its backend disabled, and validates each root. Provider plugins must be downloadable from the Terraform Registry; this static check does not authenticate to GCP or access either remote state. The job has read-only repository permission and never runs a plan or apply.
+
+Separately, GitHub sends pull request events to the Atlantis webhook endpoint configured by the repository maintainer. Atlantis reads `atlantis.yaml` and automatically plans `gcp-infrastructure` when matching files change. Atlantis is authoritative for remote-state plans. Plans are reviewed in the PR; apply remains a deliberate operator action gated by the existing approval requirements. A GitHub Actions success does not replace the Atlantis plan or its review.
+
+### Developer workflow
+
+1. Start from the latest default branch and create a feature branch:
+
+   ```bash
+   git switch main
+   git pull --ff-only
+   git switch -c feature/describe-your-change
+   ```
+
+2. Edit Terraform under the appropriate root. Shared Atlantis infrastructure belongs in `atlantis/modules/` and should be wired through the root module block in `atlantis/main.tf`.
+3. Format and commit the change, then push the branch:
+
+   ```bash
+   terraform fmt -recursive
+   git add README.md main.tf variables.tf outputs.tf backend.tf .terraform.lock.hcl atlantis atlantis.yaml .github/workflows/terraform-checks.yml
+   git commit -m "Describe the infrastructure change"
+   git push -u origin feature/describe-your-change
+   ```
+
+4. Open a pull request. GitHub Actions validates relevant Terraform changes; Atlantis should post an automatic plan for changes affecting its configured project.
+5. Review the validation result and Atlantis plan. Resolve failures and request the required reviewer approval.
+6. After the PR is approved, mergeable, and undiverged, an authorized operator can request Atlantis Apply according to repository policy. Never use GitHub Actions to apply infrastructure.
+
+### Troubleshooting
+
+- **An Atlantis plan is locked by another PR:** Inspect Atlantis output to identify the owning PR. Open that PR and decide whether its plan is still needed. Only when it is stale, use the supported Atlantis unlock command on the owning PR (for example, comment `atlantis unlock` there), confirm the lock is released, then request a fresh plan on the waiting PR. Do not unlock another active PR's plan without authorization.
+- **Apply says approval is missing:** Keep the approval policy in place. Ask an authorized reviewer to approve the PR, then ensure it is mergeable and undiverged before the authorized operator retries Apply.
+- **No Atlantis plan appears:** Check GitHub's webhook delivery for the PR event and response status, verify the configured HTTPS URL ends in `/events`, and check the Atlantis service logs. For a temporary ngrok endpoint, confirm GitHub has the current hostname. Webhook delivery, endpoint reachability, and Atlantis server settings must be fixed in GitHub or on the server; a repository commit cannot repair them.
+- **GitHub reports an API or token permission error:** Have the repository maintainer check Atlantis' GitHub credentials and required repository access on the server. Do not put tokens in Terraform, workflow files, or logs.
+- **Terraform init fails:** The GitHub check disables the backend, so it does not need GCP credentials or the GCS buckets. It still needs network access to download the Google provider. A local backend-enabled init separately requires access to that root's existing backend bucket and appropriate GCP identity.
+- **A local module source cannot be found:** Run Terraform from its root (`atlantis/` for the Atlantis project), confirm the source is relative to that root, and check that the module directory is committed. The configured shared sources are `./modules/vpc` and `./modules/compute`.
+- **GitHub Actions formatting or validation fails:** Open the failed job and read the named command and directory. Run `terraform fmt -check -recursive`, then run `terraform init -backend=false` and `terraform validate` in the failing root. Correct the configuration and push another commit.
+
+The repository configuration does not change GitHub branch protection, webhook secrets or delivery, Atlantis server allowlists/credentials/approval policy, or GCP IAM. Maintainers must verify those external settings independently.
 
 ---
 

@@ -1,0 +1,45 @@
+name: Terraform checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "*.tf"
+      - "*.tf.json"
+      - "**/*.tf"
+      - "**/*.tf.json"
+      - ".terraform.lock.hcl"
+      - "**/.terraform.lock.hcl"
+      - "atlantis.yaml"
+      - ".github/workflows/terraform-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format and validate Terraform roots
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Initialize and validate repository root
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate -no-color
+
+      - name: Initialize and validate Atlantis root
+        working-directory: atlantis
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate -no-color
