@@ -9,4 +9,8 @@ projects:
       enabled: true
       when_modified:
         - "*.tf"
-        - "**/*.tf"
+        - "*.tf.json"
+        - "modules/**/*.tf"
+        - "modules/**/*.tf.json"
+        - ".terraform.lock.hcl"
+        - "../atlantis.yaml"
