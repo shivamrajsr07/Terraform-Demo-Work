@@ -23,3 +23,8 @@ output "atlantis_subnet_name" {
   description = "Atlantis subnet name"
   value       = module.vpc.subnet_name
 }
+
+output "atlantis_subnet_cidr" {
+  description = "CIDR range of the Atlantis subnet"
+  value       = var.subnet_cidr
+}
